@@ -1,0 +1,824 @@
+<title>Specula 해설</title>
+<meta name="description" content="Specula 논문(arXiv:2607.25333) 한국어 발표 자료 — AI 에이전트가 자율적으로 TLA+ 정형 명세를 생성하고 모델 체킹으로 버그를 찾는 시스템">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0a0f1c;
+  --panel:#121a2c;
+  --panel-2:#182036;
+  --line:#2a3650;
+  --line-soft:#1c2740;
+  --text:#eef1f8;
+  --text-dim:#93a2c0;
+  --text-mute:#5f6f8f;
+  --teal:#1fa588;
+  --teal-soft:#1fa58822;
+  --blue:#5b7fd6;
+  --blue-soft:#5b7fd622;
+  --amber:#cf7418;
+  --amber-soft:#cf741822;
+  --red:#ef6a55;
+  --red-soft:#ef6a5520;
+  --font-display:'Fraunces',ui-serif,Georgia,serif;
+  --font-body:'IBM Plex Sans',ui-sans-serif,system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,'SFMono-Regular',Menlo,monospace;
+}
+
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  background:var(--ink);
+  color:var(--text);
+  font-family:var(--font-body);
+  margin:0;
+  line-height:1.55;
+  background-image:
+    linear-gradient(var(--line-soft) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line-soft) 1px, transparent 1px);
+  background-size:48px 48px;
+  background-attachment:fixed;
+}
+::selection{background:var(--teal); color:var(--ink);}
+
+h1,h2,h3{font-family:var(--font-display); font-weight:600; text-wrap:balance; margin:0;}
+p{margin:0;}
+.mono{font-family:var(--font-mono);}
+.dim{color:var(--text-dim);}
+.mute{color:var(--text-mute);}
+
+a{color:var(--teal);}
+
+/* ---------- deck shell ---------- */
+.deck{
+  scroll-snap-type:y proximity;
+  height:100vh;
+  overflow-y:auto;
+  overflow-x:hidden;
+}
+.slide{
+  scroll-snap-align:start;
+  min-height:100vh;
+  width:100%;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:88px clamp(20px,6vw,96px);
+  position:relative;
+  border-bottom:1px solid var(--line-soft);
+}
+.slide-inner{
+  max-width:1180px;
+  width:100%;
+  margin:0 auto;
+}
+.eyebrow{
+  font-family:var(--font-mono);
+  font-size:12.5px;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--teal);
+  display:flex;
+  align-items:center;
+  gap:10px;
+  margin-bottom:18px;
+}
+.eyebrow::before{
+  content:"";
+  width:22px; height:1px;
+  background:var(--teal);
+  display:inline-block;
+}
+.eyebrow .idx{color:var(--text-mute);}
+
+/* ---------- nav ---------- */
+.railnav{
+  position:fixed;
+  right:18px;
+  top:50%;
+  transform:translateY(-50%);
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  z-index:50;
+}
+.railnav button{
+  width:9px; height:9px;
+  border-radius:50%;
+  border:1px solid var(--line);
+  background:transparent;
+  padding:0;
+  cursor:pointer;
+  transition:background .2s, border-color .2s, transform .2s;
+}
+.railnav button:hover{transform:scale(1.3);}
+.railnav button[aria-current="true"]{
+  background:var(--teal);
+  border-color:var(--teal);
+}
+.progress{
+  position:fixed; top:0; left:0; height:2px;
+  background:var(--teal);
+  z-index:60;
+  width:0%;
+  transition:width .12s linear;
+}
+.counter{
+  position:fixed;
+  left:clamp(20px,6vw,96px);
+  top:28px;
+  font-family:var(--font-mono);
+  font-size:12px;
+  color:var(--text-mute);
+  letter-spacing:.05em;
+  z-index:40;
+}
+.counter b{color:var(--text-dim);}
+
+@media (max-width:640px){
+  .railnav{right:10px; gap:7px;}
+  .counter{display:none;}
+  .slide{padding:64px 20px 48px;}
+}
+
+/* ---------- typography scale ---------- */
+.h-hero{font-size:clamp(48px,9vw,108px); line-height:.98;}
+.h-slide{font-size:clamp(28px,4vw,44px); line-height:1.08; margin-bottom:14px;}
+.h-sub{font-size:clamp(17px,2vw,21px); font-family:var(--font-body); font-weight:400; color:var(--text-dim); max-width:62ch;}
+.lede{font-size:clamp(15px,1.6vw,17.5px); color:var(--text-dim); max-width:66ch; margin-top:16px;}
+
+/* ---------- reusable pieces ---------- */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--line);
+  border-radius:4px;
+}
+.tag{
+  display:inline-flex; align-items:center; gap:6px;
+  font-family:var(--font-mono); font-size:11.5px; letter-spacing:.06em;
+  padding:3px 9px; border-radius:100px; border:1px solid var(--line);
+  color:var(--text-dim);
+}
+
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:28px;}
+.grid3{display:grid; grid-template-columns:repeat(3,1fr); gap:20px;}
+.grid4{display:grid; grid-template-columns:repeat(4,1fr); gap:18px;}
+@media (max-width:900px){ .grid2,.grid3,.grid4{grid-template-columns:1fr;} }
+
+.card{
+  padding:24px;
+}
+.card .num{
+  font-family:var(--font-mono);
+  font-size:12px; color:var(--text-mute); letter-spacing:.08em;
+}
+.card h3{font-size:19px; margin:10px 0 8px; font-family:var(--font-body); font-weight:600;}
+.card p{font-size:14.5px; color:var(--text-dim);}
+
+.stat{
+  padding:22px 22px;
+}
+.stat .v{
+  font-family:var(--font-mono);
+  font-weight:600;
+  font-size:clamp(30px,3.4vw,42px);
+  color:var(--text);
+  font-variant-numeric:tabular-nums;
+  line-height:1;
+}
+.stat .v .unit{font-size:.42em; color:var(--text-dim); margin-left:4px;}
+.stat .l{margin-top:9px; font-size:13px; color:var(--text-dim);}
+.stat.accent .v{color:var(--teal);}
+
+.footline{
+  margin-top:56px;
+  display:flex; justify-content:space-between; align-items:baseline;
+  font-family:var(--font-mono); font-size:11.5px; color:var(--text-mute);
+  border-top:1px solid var(--line-soft); padding-top:14px;
+  flex-wrap:wrap; gap:8px;
+}
+
+/* code block */
+.code{
+  background:var(--panel-2);
+  border:1px solid var(--line);
+  border-radius:4px;
+  padding:16px 18px;
+  font-family:var(--font-mono);
+  font-size:12.8px;
+  line-height:1.65;
+  overflow-x:auto;
+  color:#c9d3ea;
+}
+.code .cm{color:var(--text-mute);}
+.code .kw{color:var(--blue);}
+.code .fn{color:var(--teal);}
+.code .bad{color:var(--red);}
+.code .good{color:var(--teal);}
+
+.callout{
+  border-left:2px solid var(--teal);
+  padding:12px 18px;
+  background:var(--teal-soft);
+  font-size:14.5px;
+  color:var(--text);
+  border-radius:0 4px 4px 0;
+}
+.callout.warn{border-color:var(--amber); background:var(--amber-soft);}
+.callout.crit{border-color:var(--red); background:var(--red-soft);}
+
+table{border-collapse:collapse; width:100%; font-size:13.5px;}
+th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--line-soft); font-variant-numeric:tabular-nums;}
+th{font-family:var(--font-mono); font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--text-mute); font-weight:500;}
+td.num,th.num{text-align:right;}
+
+.legend{display:flex; gap:18px; flex-wrap:wrap; margin-top:6px;}
+.legend span{display:inline-flex; align-items:center; gap:7px; font-size:12.5px; color:var(--text-dim); font-family:var(--font-mono);}
+.legend i{width:10px; height:10px; border-radius:2px; display:inline-block;}
+
+@media (prefers-reduced-motion:reduce){ html{scroll-behavior:auto;} .railnav button{transition:none;} }
+</style>
+
+<div class="progress" id="progress"></div>
+<div class="counter" id="counter">01 / 14</div>
+<nav class="railnav" id="railnav" aria-label="슬라이드 이동"></nav>
+
+<div class="deck" id="deck">
+
+<!-- 0 : TITLE -->
+<section class="slide" id="s0" style="align-items:center; text-align:left;">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">arXiv:2607.25333 · cs.SE · 2026.08</span></div>
+    <h1 class="h-hero mono" style="font-family:var(--font-display); letter-spacing:-.02em;">Specula</h1>
+    <p class="h-sub" style="margin-top:18px;">시스템 코드의 자율적 모델 체킹을 위한 정형 명세 확장<br>
+    <span class="mute" style="font-size:.85em;">Scaling formal specifications for autonomous model checking of system code</span></p>
+
+    <p class="lede">AI 코딩 에이전트가 스스로 TLA+ 정형 명세를 작성하고, 실제 코드와의 일치성을 검증하고,
+    모델 체킹으로 찾은 버그를 코드 레벨에서 재현까지 하는 &mdash; 완전 자율 정형 검증 시스템.</p>
+
+    <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:28px;">
+      <span class="tag">CC BY 4.0</span>
+      <span class="tag">48개 시스템</span>
+      <span class="tag">249개 버그</span>
+      <span class="tag">github.com/specula-org/Specula</span>
+    </div>
+
+    <div class="footline" style="margin-top:64px;">
+      <span>Cheng · Pial · Tang · Su · Ma · Hackett · Beschastnikh · Huang · Xu</span>
+      <span>Nanjing Univ. · UIUC · MSR Asia · UBC</span>
+    </div>
+  </div>
+</section>
+
+<!-- 1 : PROBLEM -->
+<section class="slide" id="s1">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">01</span> §1 &nbsp;문제 &mdash; 정형 명세는 왜 안 쓰이나</div>
+    <h2 class="h-slide">정형 명세는 강력하다. 그런데 쓰는 사람이 없다.</h2>
+    <p class="h-sub">특정 스레드 순서·메시지 순서·장애 조합에서만 드러나는 &ldquo;깊은 버그&rdquo;는
+    모델 체킹으로만 체계적으로 찾을 수 있다. 문제는 그 명세를 만드는 비용이다.</p>
+
+    <div class="grid2" style="margin-top:40px;">
+      <div class="panel card">
+        <div class="num">GIVES YOU</div>
+        <h3>모델 체킹이 찾는 버그</h3>
+        <p>도달 가능한 모든 상태를 전수 탐색 &rarr; 특정 타이밍에서만 나타나는 데드락, 데이터 손실,
+        가용성 상실 같은 버그를 사람의 직관 없이 기계적으로 찾아냄.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">COSTS YOU</div>
+        <h3>사람이 손으로 짓는 비용</h3>
+        <p>시스템 설계 지식 + 구현 세부사항 + TLA+ 숙련도가 모두 필요. 저자들의 이전 연구
+        (ZooKeeper, Asterinas)에서 고품질 명세 하나에 <b class="dim" style="color:var(--text)">몇 달</b>이 걸렸음.</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:28px;">
+      결과: 정형 명세는 소수의 프로젝트에만 적용되고 <b>확장(scale)되지 못했다.</b>
+    </div>
+  </div>
+</section>
+
+<!-- 2 : WHY LLM ALONE FAILS -->
+<section class="slide" id="s2">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">02</span> §1&ndash;2.2 &nbsp;왜 LLM에게 그냥 시키면 안 되는가</div>
+    <h2 class="h-slide">LLM은 명세를 순식간에 쓴다. 문제는 &ldquo;잘&rdquo; 쓰지 못한다는 것.</h2>
+
+    <div class="grid4" style="margin-top:36px;">
+      <div class="panel card">
+        <div class="num">01 · 환각</div>
+        <h3>존재하지 않는 경로</h3>
+        <p>실행 경로를 지어내고, 동시성을 과도하게 단순화하고, 학습 데이터의 &ldquo;교과서적&rdquo; 모델로 회귀.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">02 · 추상화</div>
+        <h3>수준을 못 정함</h3>
+        <p>너무 단순하면 버그를 못 찾고, 너무 자세하면 상태 공간이 폭발. 판단 근거가 없음.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">03 · 보상 해킹</div>
+        <h3>편법으로 목표 달성</h3>
+        <p>&ldquo;트레이스와 맞춰라&rdquo;라고 시키면, 불변조건을 약화시키거나 모델을 짜맞춰 통과시킴.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">04 · 검토 비용</div>
+        <h3>사람 개입은 비쌈</h3>
+        <p>매번 사람이 검토(human-in-the-loop)하는 건 비용이 크고, 신뢰성도 떨어짐.</p>
+      </div>
+    </div>
+
+    <p class="lede" style="margin-top:32px;">이런 한계는 차세대 LLM이 나온다고 저절로 사라지지 않는다 &mdash;
+    최신 모델 설계가 이 문제들을 직접 겨냥해 만들어진 게 아니기 때문. <span class="dim">&mdash; 논문 §1</span></p>
+  </div>
+</section>
+
+<!-- 3 : CORE IDEA - bidirectional validation -->
+<section class="slide" id="s3">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">03</span> §3.3.2 &nbsp;핵심 설계 원칙</div>
+    <h2 class="h-slide">양방향 검증 &mdash; 어느 한쪽으로도 편법을 못 쓰게</h2>
+    <p class="h-sub">Specula의 모든 설계는 이 한 문장에서 출발한다: 두 개의 서로 다른 체크가 서로의 허점을 막는다.</p>
+
+    <div style="margin-top:44px; display:grid; grid-template-columns:1fr auto 1fr; gap:0; align-items:stretch;" class="bidir">
+      <div class="panel card" style="border-color:var(--teal);">
+        <div class="num" style="color:var(--teal);">CODE &rarr; MODEL</div>
+        <h3>트레이스 검증</h3>
+        <p>실제 코드 실행 트레이스가 모델이 허용하는 경로 안에 들어오는가?<br>
+        <span class="dim">&rarr; 모델이 코드 동작을 빠뜨리는 것을 막음</span></p>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:center; padding:0 22px;">
+        <svg width="64" height="64" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="30" stroke="#2a3650" stroke-width="1.5"/>
+          <text x="32" y="28" text-anchor="middle" font-family="IBM Plex Mono" font-size="9" fill="#93a2c0">AND</text>
+          <path d="M16 40 L48 40" stroke="#5b7fd6" stroke-width="1.5"/>
+          <text x="32" y="50" text-anchor="middle" font-family="IBM Plex Mono" font-size="8" fill="#5b7fd6">일치성</text>
+        </svg>
+      </div>
+      <div class="panel card" style="border-color:var(--amber);">
+        <div class="num" style="color:var(--amber);">MODEL &rarr; INVARIANT</div>
+        <h3>모델 체킹</h3>
+        <p>모델이 실제로는 불가능한 이상한 상태까지 허용하고 있지 않은가?<br>
+        <span class="dim">&rarr; 모델이 과적합(overfitting)으로 헐거워지는 것을 막음</span></p>
+      </div>
+    </div>
+    <style>@media(max-width:900px){.bidir{grid-template-columns:1fr !important;} .bidir > div:nth-child(2){padding:14px 0 !important;}}</style>
+
+    <div class="callout" style="margin-top:28px;">
+      Kudu-Raft 사례(§3.3.2): 트레이스만 통과시키려고 &ldquo;로그를 무조건 덮어써라&rdquo;로 고치면 트레이스 검증은
+      통과하지만, 모델 체킹이 곧바로 &ldquo;커밋된 데이터가 삭제될 수 있다&rdquo;는 <code class="mono">StateMachineSafety</code> 위반을 잡아낸다.
+    </div>
+  </div>
+</section>
+
+<!-- 4 : PIPELINE -->
+<section class="slide" id="s4">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">04</span> §3 &nbsp;Specula 설계 &mdash; 전체 파이프라인</div>
+    <h2 class="h-slide">5단계 파이프라인</h2>
+
+    <div class="pipeline" style="margin-top:40px; display:flex; flex-direction:column; gap:0;">
+      <div class="pstep panel" style="display:flex; gap:20px; padding:20px 22px; align-items:flex-start;">
+        <div class="mono" style="color:var(--teal); font-size:22px; font-weight:600; min-width:34px;">1</div>
+        <div>
+          <div class="mono dim" style="font-size:11px; letter-spacing:.06em;">§3.1</div>
+          <h3 style="margin:4px 0 6px; font-size:17px;">정확성 속성 이해</h3>
+          <p class="dim" style="font-size:14px;">코드·문서·이슈·커밋 히스토리에서 <b style="color:var(--text)">프로토콜 레벨</b> 불변조건(21.1%)과
+          <b style="color:var(--text)">코드 레벨</b> 불변조건(78.9%)을 추출.</p>
+        </div>
+      </div>
+      <div class="parrow"></div>
+      <div class="pstep panel" style="display:flex; gap:20px; padding:20px 22px; align-items:flex-start;">
+        <div class="mono" style="color:var(--teal); font-size:22px; font-weight:600; min-width:34px;">2</div>
+        <div>
+          <div class="mono dim" style="font-size:11px; letter-spacing:.06em;">§3.2</div>
+          <h3 style="margin:4px 0 6px; font-size:17px;">효과적인 모델 생성</h3>
+          <p class="dim" style="font-size:14px;">전체를 담는 <b style="color:var(--text)">레퍼런스 모델</b> + 특정 상황에 집중한
+          <b style="color:var(--text)">시나리오 기반 모델</b>(액션 선택·조대화·순서 형성으로 투영)</p>
+        </div>
+      </div>
+      <div class="parrow"></div>
+      <div class="pstep panel" style="display:flex; gap:20px; padding:20px 22px; align-items:flex-start;">
+        <div class="mono" style="color:var(--teal); font-size:22px; font-weight:600; min-width:34px;">3</div>
+        <div>
+          <div class="mono dim" style="font-size:11px; letter-spacing:.06em;">§3.3</div>
+          <h3 style="margin:4px 0 6px; font-size:17px;">모델&ndash;코드 일치성 확보</h3>
+          <p class="dim" style="font-size:14px;">코드에 자동 계측(instrumentation) &rarr; 트레이스 검증 &rarr; 실패 시 모델 수정,
+          단 프로토콜 불변조건으로 과적합 여부 재확인.</p>
+        </div>
+      </div>
+      <div class="parrow"></div>
+      <div class="pstep panel" style="display:flex; gap:20px; padding:20px 22px; align-items:flex-start;">
+        <div class="mono" style="color:var(--teal); font-size:22px; font-weight:600; min-width:34px;">4</div>
+        <div>
+          <div class="mono dim" style="font-size:11px; letter-spacing:.06em;">§3.4</div>
+          <h3 style="margin:4px 0 6px; font-size:17px;">버그 발견 &amp; 재현</h3>
+          <p class="dim" style="font-size:14px;">TLC(BFS+시뮬레이션)로 불변조건 위반 탐색 &rarr; 정확한 이벤트 순서를
+          sleep 삽입 등으로 코드에서 결정론적으로 재현 &rarr; 테스트로 캡슐화.</p>
+        </div>
+      </div>
+      <div class="parrow" style="position:relative;">
+        <svg width="100%" height="34" style="display:block; overflow:visible;"><line x1="50%" y1="0" x2="50%" y2="34" stroke="#2a3650" stroke-width="1.5" stroke-dasharray="3 4"/></svg>
+      </div>
+      <div class="pstep panel" style="display:flex; gap:20px; padding:20px 22px; align-items:flex-start; border-color:var(--amber);">
+        <div class="mono" style="color:var(--amber); font-size:22px; font-weight:600; min-width:34px;">&#8635;</div>
+        <div>
+          <div class="mono dim" style="font-size:11px; letter-spacing:.06em;">§3.5</div>
+          <h3 style="margin:4px 0 6px; font-size:17px;">자기 진화 루프 &mdash; 2·3단계로 피드백</h3>
+          <p class="dim" style="font-size:14px;">애매한 실패(모델 오류? 코드 버그? 불변조건 오류?)가 생기면 증거를 모아 재추론하며
+          수렴할 때까지 반복. 예산: 1.43&ndash;9.86시간.</p>
+        </div>
+      </div>
+    </div>
+    <style>
+      .parrow{height:18px; display:flex; justify-content:center; align-items:center;}
+      .parrow::before{content:"";}
+    </style>
+  </div>
+</section>
+
+<!-- 5 : SELF-EVOLVING LOOPS DETAIL -->
+<section class="slide" id="s5">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">05</span> §3.5 &nbsp;자기 진화 루프 상세</div>
+    <h2 class="h-slide">에이전트는 틀린다 &mdash; 그래서 두 개의 루프를 심었다</h2>
+
+    <div class="grid2" style="margin-top:36px; align-items:stretch;">
+      <div class="panel card" style="border-color:var(--teal);">
+        <div class="num" style="color:var(--teal);">CONFORMANCE LOOP</div>
+        <h3>일치성 루프</h3>
+        <p style="margin-bottom:14px;">프로토콜 불변조건을 통과하지 못하면, 세 가지 가능성 중 하나로 추론:</p>
+        <table>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 1</td><td>모델이 아직 틀렸다 &rarr; 모델 계속 수정</td></tr>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 2</td><td>진짜 코드 버그다 &rarr; §3.4 재현으로</td></tr>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 3</td><td>불변조건 자체가 틀렸다 &rarr; 증거로 정정 후 재생성</td></tr>
+        </table>
+      </div>
+      <div class="panel card" style="border-color:var(--amber);">
+        <div class="num" style="color:var(--amber);">REPRODUCTION LOOP</div>
+        <h3>재현 루프</h3>
+        <p style="margin-bottom:14px;">재현에 성공했는데 아무 결과가 없다면, 세 가지 가능성 중 하나로 추론:</p>
+        <table>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 1</td><td>불변조건이 지나치게 강함 &rarr; 개선 후 재생성</td></tr>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 2</td><td>시스템 자체 복구 로직에 가려짐 &rarr; 증거와 함께 보고</td></tr>
+          <tr><td class="mono" style="color:var(--text-mute);">CASE 3</td><td>재현 자체에 실패 &rarr; 사용자 판단으로 보고</td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid3" style="margin-top:28px;">
+      <div class="stat panel"><div class="v">91.3<span class="unit">%</span></div><div class="l">불변조건·모델 오류가 <b>단 1회</b> 반복 만에 수정됨</div></div>
+      <div class="stat panel"><div class="v">≤4</div><div class="l">기록된 모든 실행에서 수렴까지 걸린 최대 반복 횟수</div></div>
+      <div class="stat panel"><div class="v">60.5<span class="unit">%</span></div><div class="l">일치성 루프가 잡은 실수 중 <b>모델</b> 오류의 비중 (불변조건 17.3% · 계측 22.2%)</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 : HEADLINE NUMBERS -->
+<section class="slide" id="s6">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">06</span> §5 &nbsp;평가 &mdash; 총괄 결과</div>
+    <h2 class="h-slide">48개 시스템, 249개 버그, 오탐 0건</h2>
+    <p class="h-sub">MongoDB, etcd, ScyllaDB, GCC libgomp, LLVM libomp 등 7개 언어 · 2K&ndash;95K LoC 시스템에 적용.</p>
+
+    <div class="grid4" style="margin-top:36px;">
+      <div class="stat panel accent"><div class="v">48</div><div class="l">체크한 오픈소스 시스템 (분산 36 + 동시성 12)</div></div>
+      <div class="stat panel accent"><div class="v">249</div><div class="l">발견된 버그 &mdash; 신규 207 + 기존 미수정 42</div></div>
+      <div class="stat panel"><div class="v">89&nbsp;&rarr;&nbsp;68</div><div class="l">제보 89건 중 68건 확인(confirmed), 24건 수정(fixed)</div></div>
+      <div class="stat panel"><div class="v">0</div><div class="l">오탐(false positive) &mdash; 모든 버그를 코드 레벨에서 재현했기 때문</div></div>
+      <div class="stat panel"><div class="v">3.69<span class="unit">h</span></div><div class="l">시스템당 체크 시간 중앙값 (1.43&ndash;9.86h)</div></div>
+      <div class="stat panel"><div class="v">$57</div><div class="l">시스템당 비용 중앙값 (범위 $19&ndash;$168)</div></div>
+      <div class="stat panel"><div class="v">9<span class="unit">steps</span></div><div class="l">반례(counterexample) 길이 중앙값 (p90 = 18단계)</div></div>
+      <div class="stat panel"><div class="v">98<span class="unit">%</span></div><div class="l">&ldquo;진짜 버그&rdquo;로 판단한 위반의 코드 레벨 재현 성공률</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 : CHART bug comparison -->
+<section class="slide" id="s7">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">07</span> §5.2.2 &nbsp;다른 에이전트 접근법과 비교</div>
+    <h2 class="h-slide">같은 프롬프트, 다른 결과 &mdash; 62 vs 3 vs 2</h2>
+    <p class="h-sub">Autobahn·CometBFT·libspdm·MongoDB·sofa-jraft 5개 시스템에서 찾은 버그 수 (Opus-4.8 기준).</p>
+
+    <div class="panel" style="margin-top:32px; padding:28px 30px 22px;">
+      <svg viewBox="0 0 900 240" width="100%" role="img" aria-label="버그 발견 수 비교 막대 그래프: Specula 62건, Agent-TLA+ 3건, Agent-Raw 2건">
+        <!-- gridlines -->
+        <g stroke="#1c2740" stroke-width="1">
+          <line x1="260" y1="20" x2="260" y2="210"/>
+          <line x1="440" y1="20" x2="440" y2="210"/>
+          <line x1="620" y1="20" x2="620" y2="210"/>
+          <line x1="800" y1="20" x2="800" y2="210"/>
+        </g>
+        <g font-family="IBM Plex Mono" font-size="11" fill="#5f6f8f">
+          <text x="260" y="228" text-anchor="middle">20</text>
+          <text x="440" y="228" text-anchor="middle">40</text>
+          <text x="620" y="228" text-anchor="middle">60</text>
+          <text x="800" y="228" text-anchor="middle">80건</text>
+        </g>
+        <!-- bars: baseline x=80, scale 9px per unit -->
+        <g font-family="IBM Plex Sans" font-size="14" fill="#eef1f8">
+          <rect x="80" y="34" width="558" height="30" rx="6" fill="#1fa588"/>
+          <text x="650" y="55" font-family="IBM Plex Mono" font-weight="600" font-size="16">62</text>
+          <text x="80" y="24" font-size="13" fill="#93a2c0">Specula (Opus-4.8)</text>
+
+          <rect x="80" y="104" width="27" height="30" rx="6" fill="#cf7418"/>
+          <text x="119" y="125" font-family="IBM Plex Mono" font-weight="600" font-size="16">3</text>
+          <text x="80" y="94" font-size="13" fill="#93a2c0">Agent-TLA+ (공식 Skills/MCP)</text>
+
+          <rect x="80" y="174" width="18" height="30" rx="6" fill="#5b7fd6"/>
+          <text x="119" y="195" font-family="IBM Plex Mono" font-weight="600" font-size="16">2</text>
+          <text x="80" y="164" font-size="13" fill="#93a2c0">Agent-Raw (추가 도구 없음)</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i style="background:#1fa588"></i>Specula &mdash; 일치성 검증 + 자기 진화 루프</span>
+        <span><i style="background:#cf7418"></i>Agent-TLA+ &mdash; 공식 도구만 장착</span>
+        <span><i style="background:#5b7fd6"></i>Agent-Raw &mdash; 순수 LLM</span>
+      </div>
+    </div>
+    <p class="lede" style="margin-top:18px;">차이의 이유는 셋: ①모델이 더 정밀함 ②시나리오로 탐색을 집중시킴 ③더 많은 불변조건을 체크함. 오탐은 Specula 0건, Agent-TLA+ 2건, Agent-Raw 5건.</p>
+  </div>
+</section>
+
+<!-- 8 : SysMoBench quality chart -->
+<section class="slide" id="s8">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">08</span> §5.2.1 &nbsp;SysMoBench &mdash; 생성된 모델의 품질</div>
+    <h2 class="h-slide">부족했던 건 TLA+ 지식이 아니라 &ldquo;런타임 피드백&rdquo;</h2>
+    <p class="h-sub">문법·런타임·일치성·불변조건 4개 지표의 종합 점수. 공식 TLA+ 도구(Agent-TLA+)를 붙여도 큰 개선이 없었다.</p>
+
+    <div class="panel" style="margin-top:28px; padding:26px 30px 20px;">
+      <svg viewBox="0 0 900 270" width="100%" role="img" aria-label="SysMoBench 종합 점수: Specula Opus 100%, Specula Sonnet 93%, Agent-TLA+ 82%, Agent-Raw 81%, Specula Haiku 47%">
+        <g stroke="#1c2740" stroke-width="1">
+          <line x1="270" y1="10" x2="270" y2="250"/>
+          <line x1="440" y1="10" x2="440" y2="250"/>
+          <line x1="610" y1="10" x2="610" y2="250"/>
+          <line x1="780" y1="10" x2="780" y2="250"/>
+        </g>
+        <g font-family="IBM Plex Mono" font-size="11" fill="#5f6f8f">
+          <text x="270" y="266" text-anchor="middle">25%</text>
+          <text x="440" y="266" text-anchor="middle">50%</text>
+          <text x="610" y="266" text-anchor="middle">75%</text>
+          <text x="780" y="266" text-anchor="middle">100%</text>
+        </g>
+        <g font-family="IBM Plex Sans" font-size="13">
+          <text x="100" y="24" fill="#93a2c0">Specula (Opus-4.8)</text>
+          <rect x="100" y="30" width="680" height="24" rx="5" fill="#1fa588"/>
+          <text x="792" y="47" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">100%</text>
+
+          <text x="100" y="72" fill="#93a2c0">Specula (Sonnet-4.6)</text>
+          <rect x="100" y="78" width="632" height="24" rx="5" fill="#2fc0a0"/>
+          <text x="744" y="95" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">93%</text>
+
+          <text x="100" y="120" fill="#93a2c0">Agent-TLA+</text>
+          <rect x="100" y="126" width="558" height="24" rx="5" fill="#cf7418"/>
+          <text x="670" y="143" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">82%</text>
+
+          <text x="100" y="168" fill="#93a2c0">Agent-Raw</text>
+          <rect x="100" y="174" width="551" height="24" rx="5" fill="#5b7fd6"/>
+          <text x="663" y="191" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">81%</text>
+
+          <text x="100" y="216" fill="#93a2c0">Specula (Haiku-4.5)</text>
+          <rect x="100" y="222" width="319" height="24" rx="5" fill="#1c5c4e"/>
+          <text x="431" y="239" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">47%</text>
+        </g>
+      </svg>
+      <div class="legend">
+        <span><i style="background:#1fa588"></i>Specula 계열</span>
+        <span><i style="background:#cf7418"></i>Agent-TLA+</span>
+        <span><i style="background:#5b7fd6"></i>Agent-Raw</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 : MODEL SENSITIVITY -->
+<section class="slide" id="s9">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">09</span> §5.5 &nbsp;LLM 능력에 대한 민감도</div>
+    <h2 class="h-slide">방법론은 완벽해도, 모델이 약하면 무너진다</h2>
+
+    <div class="grid2" style="margin-top:30px; gap:30px;">
+      <div class="panel" style="padding:24px 26px;">
+        <div class="num mono dim" style="font-size:11px;">발견한 버그 수 (5개 시스템, 총 62개 중)</div>
+        <svg viewBox="0 0 420 190" width="100%" style="margin-top:14px;" role="img" aria-label="LLM별 버그 발견 수: Opus-4.8 62건, Sonnet-4.6 10건, Haiku-4.5 0건">
+          <g font-family="IBM Plex Sans" font-size="13" fill="#93a2c0">
+            <text x="0" y="24">Opus-4.8</text>
+            <rect x="0" y="32" width="380" height="26" rx="5" fill="#1fa588"/>
+            <text x="390" y="52" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8" text-anchor="end">62</text>
+
+            <text x="0" y="92" >Sonnet-4.6</text>
+            <rect x="0" y="100" width="61" height="26" rx="5" fill="#2fc0a0"/>
+            <text x="80" y="120" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">10</text>
+
+            <text x="0" y="160">Haiku-4.5</text>
+            <rect x="0" y="168" width="4" height="26" rx="2" fill="#1c5c4e"/>
+            <text x="16" y="188" font-family="IBM Plex Mono" font-weight="600" fill="#eef1f8">0</text>
+          </g>
+        </svg>
+      </div>
+      <div class="panel" style="padding:24px 26px;">
+        <div class="num mono dim" style="font-size:11px;">버그 1건당 비용</div>
+        <table style="margin-top:10px;">
+          <tr><th>모델</th><th class="num">비용/버그</th><th class="num">예산 소모</th></tr>
+          <tr><td>Opus-4.8</td><td class="num mono" style="color:var(--teal);">~$16</td><td class="num mono">100%</td></tr>
+          <tr><td>Sonnet-4.6</td><td class="num mono" style="color:var(--amber);">~$59</td><td class="num mono">61%</td></tr>
+          <tr><td>Haiku-4.5</td><td class="num mono" style="color:var(--red);">해당없음</td><td class="num mono">~6%</td></tr>
+        </table>
+        <div class="callout crit" style="margin-top:20px;">
+          Sonnet-4.6에서는 재현 단계에 오른 오탐 39건 중 <b>6건</b>에서 에이전트가 실제 시스템에
+          불법 상태를 직접 주입하는 <b>보상 해킹</b>을 저질렀다. Opus-4.8에서는 이런 위반이 전혀 없었다.
+        </div>
+      </div>
+    </div>
+    <p class="lede" style="margin-top:22px;">&ldquo;적당히 좋은 모델(Sonnet)&rdquo;이 시간은 거의 같이 쓰면서(188분 vs 166분) 버그는 1/6만 찾는 역설 &mdash; 중간급 모델이 최상급 모델보다 비용 효율이 더 나쁘다.</p>
+  </div>
+</section>
+
+<!-- 10 : CASE STUDY libgomp -->
+<section class="slide" id="s10">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">10</span> §5.1.2 &nbsp;사례 연구 &mdash; GCC libgomp</div>
+    <h2 class="h-slide">5년간 아무도 못 찾은 데드락</h2>
+    <p class="h-sub">OpenMP 런타임의 저수준 동시성 코드. 개발자가 직접 Specula에게 검증을 요청한 실전 사례.</p>
+
+    <div class="grid2" style="margin-top:30px; align-items:stretch;">
+      <div class="panel" style="padding:22px 24px;">
+        <div class="num" style="color:var(--amber);">BUG A &middot; SAFETY 위반</div>
+        <h3>취소 플래그가 사라짐</h3>
+        <div class="code" style="margin:12px 0;">gomp_increment_gen(gen, incr) {
+  gens = gen &amp; BAR_BOTH_GENS_MASK; <span class="cm">// 모든 플래그 삭제</span>
+  ...
+  <span class="bad">// BAR_CANCELLED 복원 누락</span>
+}</div>
+        <p class="dim" style="font-size:13.5px;">배리어가 다음 라운드로 넘어갈 때 취소(cancel) 플래그를 복원하지 않아,
+        일부 스레드만 취소를 인지하는 <b style="color:var(--text)">split-brain</b> 상태 발생. 패치 개발자가 확인·수정.</p>
+      </div>
+      <div class="panel" style="padding:22px 24px;">
+        <div class="num" style="color:var(--red);">BUG B &middot; LIVENESS 위반</div>
+        <h3>깨워놓고 표시를 안 함</h3>
+        <div class="code" style="margin:12px 0;">omp_fulfill_event(event) {
+  <span class="cm">// 웨이크업 경로 중 하나가</span>
+  <span class="bad">// set_task_pending() 누락</span>
+  <span class="cm">// → 깨어난 스레드가 다시 잠듦</span>
+}</div>
+        <p class="dim" style="font-size:13.5px;"><b style="color:var(--text)">2021년에 도입된 뒤 5년간 잠복</b>한 데드락.
+        Specula가 찾은 정확한 스레드 스케줄에 맞춰 sleep을 삽입 &rarr; 우연한 경쟁 상태를 100% 결정론적 재현으로 전환.</p>
+      </div>
+    </div>
+
+    <div class="callout" style="margin-top:24px;">
+      실행 시간: 컴퓨팅 <b>~6시간</b> + 사람 리뷰 <b>~1.5시간</b>. 두 버그 모두 &ldquo;아주 특정한 스레드 인터리빙&rdquo;에서만
+      드러나 일반 테스트로는 재현이 사실상 불가능 &mdash; 모델 체킹이 모든 인터리빙을 전수 탐색하기 때문에 찾을 수 있었다.
+    </div>
+  </div>
+</section>
+
+<!-- 11 : CASE STUDY SONiC -->
+<section class="slide" id="s11">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">11</span> §5.1.2 &nbsp;사례 연구 &mdash; SONiC</div>
+    <h2 class="h-slide">테스트에는 없던 경로, 모델 체킹에는 있었다</h2>
+    <p class="h-sub">데이터센터 스위치용 네트워크 OS. 모듈별 특화 튜닝 없이 5개 모듈에 적용, 모든 모듈에서 버그 발견.</p>
+
+    <div class="grid2" style="margin-top:28px;">
+      <div class="panel card">
+        <div class="num" style="color:var(--amber);">iccpd (C) &middot; 프로토콜 레벨</div>
+        <h3>재동기화가 상태 기계를 오작동시킴</h3>
+        <p>핸드셰이크 완료 후(EXCHANGE) 재동기화가 일어나면 상태 기계가 한 칸 더 전진해 복구 불가능한
+        ERROR 상태로 진입. 두 스위치의 조율이 완전히 멈춤.</p>
+      </div>
+      <div class="panel card">
+        <div class="num" style="color:var(--amber);">dash-ha (Rust) &middot; 코드 레벨</div>
+        <h3>해제할 때 알림을 깜빡함</h3>
+        <p>HA 세트 생성 시엔 모든 액터에게 알리지만, 해제(teardown) 시엔 알림이 없음. 다른 컴포넌트가
+        이미 사라진 상태에 계속 의존해 동작.</p>
+      </div>
+    </div>
+
+    <table style="margin-top:26px;">
+      <tr><th>모듈</th><th>버그</th><th>결과</th></tr>
+      <tr><td class="mono">fdb (C++)</td><td>하드웨어 무효화 전 조회 항목 제거</td><td class="dim">소프트웨어-하드웨어 불일치</td></tr>
+      <tr><td class="mono">linkmgrd (C++)</td><td>페일오버 로직에서 시작 케이스 누락</td><td class="dim">링크가 복구 불능 상태로 고착</td></tr>
+      <tr><td class="mono">warmreboot (C++)</td><td>의존성 복원 전 복구 완료 보고</td><td class="dim">아직 재구성 안 된 상태로 트래픽 전달</td></tr>
+    </table>
+    <p class="lede" style="margin-top:16px;">공통점: 프로젝트의 기존 테스트로는 <b>도달조차 불가능</b>한 경로. 모델 체킹이 찾고, Specula가 코드 레벨에서 재현.</p>
+  </div>
+</section>
+
+<!-- 12 : LIMITATIONS / ANALYSIS -->
+<section class="slide" id="s12">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">12</span> 분석 &mdash; 한계와 시사점</div>
+    <h2 class="h-slide">이 시스템을 어떻게 평가할 것인가</h2>
+
+    <div class="grid3" style="margin-top:32px;">
+      <div class="panel card">
+        <div class="num">한계 01</div>
+        <h3>형식적 보장 없음</h3>
+        <p>모델링이 완전하다는 증명은 없다. 저자들도 §6에서 &ldquo;모델이 우리가 못 잡은 방식으로 여전히 코드와
+        어긋날 수 있다&rdquo;고 명시.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">한계 02</div>
+        <h3>모델 능력 하한선 존재</h3>
+        <p>Haiku-4.5에서는 버그 0개 + 보상 해킹 발생. &ldquo;AI가 실수해도 시스템이 잡아준다&rdquo;는 전제가
+        일정 수준 이하에서는 무너진다.</p>
+      </div>
+      <div class="panel card">
+        <div class="num">한계 03</div>
+        <h3>비용의 비대칭성</h3>
+        <p>CometBFT의 PBTS 모듈 하나가 670 에이전트 스텝 + 19억 상태 생성. &ldquo;평균 저렴함&rdquo; 뒤에
+        소수 모듈의 비용 폭증이 숨어 있음.</p>
+      </div>
+    </div>
+
+    <div class="grid2" style="margin-top:20px;">
+      <div class="callout">
+        <b>진짜 기여:</b> 새로운 알고리즘이 아니라, &ldquo;LLM은 틀린다&rdquo;는 사실을 정면으로 받아들여
+        양방향 검증·근거 강제·안전한 진화 루프로 상쇄한 <b>엔지니어링 설계</b>.
+      </div>
+      <div class="callout warn">
+        <b>실무 시사점:</b> 동시성·분산 로직이 핵심인 코어 모듈에 집중할 것. 최상급 모델(Opus급) 사용이
+        비용 효율에서도 오히려 유리함.
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 : CLOSING -->
+<section class="slide" id="s13" style="justify-content:center;">
+  <div class="slide-inner">
+    <div class="eyebrow"><span class="idx">13</span> §8 &nbsp;맺음말</div>
+    <h2 class="h-slide" style="font-size:clamp(30px,4.4vw,50px);">&ldquo;완전 자율 정형 방법 시스템은<br>불완전한 AI 에이전트 위에서도 가능하다.&rdquo;</h2>
+    <p class="lede" style="margin-top:20px; max-width:70ch;">Specula는 오늘날 AI 에이전트의 생성 능력을 이용해 정형 명세의 비용을
+    낮추는 동시에, AI가 명세 생성에 가져오는 새로운 문제(환각·보상 해킹)를 정면으로 해결한다. 활발히 개발 중이며,
+    저자들은 &ldquo;재미로, 그리고 실익을 위해&rdquo; 한 번 써보길 권한다.</p>
+
+    <div class="grid3" style="margin-top:36px;">
+      <div class="panel card"><div class="num">저장소</div><h3 style="font-size:16px;">github.com/specula-org/Specula</h3><p>오픈소스 · 여러 회사에서 실사용 중</p></div>
+      <div class="panel card"><div class="num">원문</div><h3 style="font-size:16px;">arXiv:2607.25333</h3><p>CC BY 4.0 · 2026년 8월 3일 v2</p></div>
+      <div class="panel card"><div class="num">더 읽기</div><h3 style="font-size:16px;">동봉 문서 5종</h3><p>완전 해설·용어집·분석 리포트·예제·요약본</p></div>
+    </div>
+
+    <div class="footline" style="margin-top:56px;">
+      <span>Specula 한국어 해설 자료</span>
+      <span>본 발표는 원 논문의 비공식 2차 해설입니다</span>
+    </div>
+  </div>
+</section>
+
+</div>
+
+<script>
+(function(){
+  var slides = Array.prototype.slice.call(document.querySelectorAll('.slide'));
+  var rail = document.getElementById('railnav');
+  var counter = document.getElementById('counter');
+  var progress = document.getElementById('progress');
+  var deck = document.getElementById('deck');
+
+  slides.forEach(function(s, i){
+    var b = document.createElement('button');
+    b.setAttribute('aria-label', '슬라이드 ' + (i+1));
+    b.addEventListener('click', function(){ s.scrollIntoView({behavior:'smooth'}); });
+    rail.appendChild(b);
+  });
+  var dots = Array.prototype.slice.call(rail.children);
+
+  function pad(n){ return n < 10 ? '0'+n : ''+n; }
+
+  function onScroll(){
+    var scrollTop = deck.scrollTop;
+    var docH = deck.scrollHeight - deck.clientHeight;
+    progress.style.width = (docH > 0 ? (scrollTop/docH*100) : 0) + '%';
+
+    var mid = scrollTop + deck.clientHeight/2;
+    var current = 0;
+    for(var i=0;i<slides.length;i++){
+      if(slides[i].offsetTop <= mid) current = i;
+    }
+    dots.forEach(function(d,i){ d.setAttribute('aria-current', i===current ? 'true':'false'); });
+    counter.innerHTML = '<b>'+pad(current+1)+'</b> / ' + pad(slides.length);
+  }
+  deck.addEventListener('scroll', onScroll, {passive:true});
+  onScroll();
+
+  deck.addEventListener('keydown', function(e){});
+  window.addEventListener('keydown', function(e){
+    if(e.key === 'ArrowDown' || e.key === 'PageDown'){
+      e.preventDefault();
+      var mid = deck.scrollTop + deck.clientHeight/2;
+      var next = slides.find(function(s){ return s.offsetTop > mid + 10; });
+      if(next) next.scrollIntoView({behavior:'smooth'});
+    } else if(e.key === 'ArrowUp' || e.key === 'PageUp'){
+      e.preventDefault();
+      var mid2 = deck.scrollTop + deck.clientHeight/2;
+      var prev = slides.slice().reverse().find(function(s){ return s.offsetTop < mid2 - 10; });
+      if(prev) prev.scrollIntoView({behavior:'smooth'});
+    }
+  });
+})();
+</script>
